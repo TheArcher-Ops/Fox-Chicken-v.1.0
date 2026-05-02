@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fox & Chicken — Crash Game</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #game-root {
+      width: 640px;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    }
+    #topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 14px;
+    }
+    #balance-display {
+      font-weight: 700;
+      font-size: 18px;
+    }
+    #mute-btn, #reset-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+    #mute-btn:hover, #reset-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    #play-area {
+      position: relative;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    #canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      image-rendering: crisp-edges;
+    }
+    #hud {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 20px;
+    }
+    #multiplier-display {
+      font-size: 72px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 0 20px rgba(255, 150, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.8);
+      letter-spacing: 2px;
+      animation: pulse 0.5s ease-in-out;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    #bet-amount-display {
+      position: absolute;
+      top: 12px;
+      right: 16px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #ffa500;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+    }
+    #balance-info {
+      position: absolute;
+      top: 12px;
+      left: 16px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #7fd3ff;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    #bet-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    #bet-panel label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+    #bet-input, #auto-target {
+      flex: 1;
+      padding: 10px;
+      font-size: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      color: #fff;
+    }
+    #bet-input:focus, #auto-target:focus {
+      outline: none;
+      border-color: #ffa500;
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .chips {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 8px;
+    }
+    .chips button {
+      padding: 12px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      background: linear-gradient(180deg, #ff8c42, #e74c3c);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 4px 0 #c0392b;
+    }
+    .chips button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 #c0392b;
+    }
+    .chips button:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #c0392b;
+    }
+    #start-btn {
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 700;
+      background: linear-gradient(180deg, #4caf50, #388e3c);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 4px 0 #2e7d32;
+    }
+    #start-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 #2e7d32;
+    }
+    #start-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #2e7d32;
+    }
+    #cashout-btn {
+      width: 100%;
+      padding: 18px;
+      font-size: 20px;
+      font-weight: 900;
+      background: linear-gradient(180deg, #ff8c42, #e74c3c);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 4px 0 #c0392b;
+    }
+    #cashout-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 #c0392b;
+    }
+    #cashout-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #c0392b;
+    }
+    #result-modal {
+      background: rgba(0, 0, 0, 0.8);
+      border: 2px solid #ffa500;
+      border-radius: 8px;
+      padding: 24px;
+      text-align: center;
+    }
+    #result-text {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      line-height: 1.4;
+    }
+    #play-again {
+      padding: 12px 24px;
+      font-size: 14px;
+      font-weight: 700;
+      background: linear-gradient(180deg, #4caf50, #388e3c);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 4px 0 #2e7d32;
+    }
+    #play-again:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 #2e7d32;
+    }
+    /* Auto-cashout row */
+    .auto-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      transition: all 0.2s ease;
+    }
+    .auto-row.active {
+      border-color: rgba(255, 165, 0, 0.6);
+      background: linear-gradient(180deg, rgba(255, 165, 0, 0.12), rgba(255, 140, 66, 0.06));
+      box-shadow: 0 0 0 3px rgba(255, 165, 0, 0.08), inset 0 0 12px rgba(255, 165, 0, 0.05);
+    }
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .toggle input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: relative;
+      width: 40px;
+      height: 22px;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 11px;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+    .slider::before {
+      content: '';
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      background: #fff;
+      border-radius: 50%;
+      top: 2px;
+      left: 2px;
+      transition: transform 0.2s, background 0.2s;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    }
+    .toggle input:checked + .slider {
+      background: linear-gradient(180deg, #ffa500, #e74c3c);
+    }
+    .toggle input:checked + .slider::before {
+      transform: translateX(18px);
+    }
+    .toggle-label {
+      font-size: 14px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .auto-row:not(.active) .toggle-label {
+      color: rgba(255, 255, 255, 0.55);
+    }
+    .auto-target-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      padding: 4px 10px;
+      transition: all 0.2s;
+    }
+    .auto-row.active .auto-target-wrap {
+      border-color: rgba(255, 165, 0, 0.4);
+      background: rgba(0, 0, 0, 0.5);
+    }
+    .auto-target-wrap input {
+      width: 56px;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      text-align: right;
+      padding: 4px 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .auto-target-wrap input:focus {
+      outline: none;
+    }
+    .auto-row:not(.active) .auto-target-wrap input {
+      color: rgba(255, 255, 255, 0.4);
+    }
+    .auto-suffix {
+      font-size: 15px;
+      font-weight: 800;
+      color: #ffa500;
+    }
+    .auto-row:not(.active) .auto-suffix {
+      color: rgba(255, 255, 255, 0.35);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root">
+    <div id="topbar">
+      <div id="balance-display">$100.00</div>
+      <div style="display: flex; gap: 8px;">
+        <button id="mute-btn">🔊 Mute</button>
+        <button id="reset-btn">↻ Reset</button>
+      </div>
+    </div>
+
+    <div id="play-area">
+      <canvas id="canvas" width="640" height="360"></canvas>
+      <div id="hud">
+        <div id="multiplier-display">1.00x</div>
+        <div id="balance-info"></div>
+        <div id="bet-amount-display"></div>
+      </div>
+    </div>
+
+    <div id="bet-panel">
+      <label>
+        <span>Bet:</span>
+        <input id="bet-input" type="number" min="1" step="1" value="10" />
+      </label>
+      <div class="chips">
+        <button data-bet="1">+$1</button>
+        <button data-bet="5">+$5</button>
+        <button data-bet="10">+$10</button>
+        <button data-bet="max">MAX</button>
+      </div>
+      <div class="auto-row" id="auto-row">
+        <label class="toggle">
+          <input id="auto-toggle" type="checkbox" />
+          <span class="slider"></span>
+          <span class="toggle-label">Auto cash out</span>
+        </label>
+        <div class="auto-target-wrap">
+          <input id="auto-target" type="number" min="1.01" step="0.05" value="2.50" />
+          <span class="auto-suffix">x</span>
+        </div>
+      </div>
+      <button id="start-btn">START GAME</button>
+    </div>
+
+    <button id="cashout-btn" hidden>💰 CASH OUT</button>
+
+    <div id="result-modal" hidden>
+      <div id="result-text"></div>
+      <button id="play-again">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script>
+    // ===== CONSTANTS & SETUP =====
+    const BALANCE_START = 100;
+    const STORAGE_KEY = 'foxchicken_balance_v1';
+    const MIN_BET = 1;
+    const INITIAL_GROWTH = 0.22;       // faster ramp from the get-go
+    const GROWTH_ACCEL = 0.18;          // sharper acceleration → climactic late round
+    const HOUSE_EDGE_BUST = 0.07;       // 7% instabust — keeps every round tense
+    const EARLY_BUST_PROB = 0.18;       // bias toward shorter, tighter rounds
+    const EARLY_BUST_MAX = 1.6;         // ceiling for the early-bust band
+    const ESCAPE_DIST = [0.55, 0.35, 0.10];
+    const INVULN_FRAMES = 30;
+    const HUNTER_APPEAR_PROB = 0.30;
+    const HUNTER_AIM_SEC = 1.5;
+    const CANVAS_W = 640, CANVAS_H = 360;
+    const GROUND_Y = 270;
+
+    // DOM refs
+    const $ = id => document.getElementById(id);
+    const canvas = $('canvas');
+    const ctx = canvas.getContext('2d');
+    const elMult = $('multiplier-display');
+    const elBal = $('balance-display');
+    const elBetAmt = $('bet-amount-display');
+    const elBalInfo = $('balance-info');
+    const elBetPanel = $('bet-panel');
+    const elBetInput = $('bet-input');
+    const elStart = $('start-btn');
+    const elCashout = $('cashout-btn');
+    const elResult = $('result-modal');
+    const elResultText = $('result-text');
+    const elPlayAgain = $('play-again');
+    const elAutoToggle = $('auto-toggle');
+    const elAutoTarget = $('auto-target');
+    const elMuteBtn = $('mute-btn');
+    const elResetBtn = $('reset-btn');
+
+    // ===== AUDIO =====
+    let actx = null;
+    let muted = false;
+    let chaseLoopId = null;
+
+    function ensureAudio() {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    }
+
+    function playTone(freq, type, dur, gain = 0.15) {
+      if (muted || !actx) return;
+      const o = actx.createOscillator();
+      const g = actx.createGain();
+      o.type = type;
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0, actx.currentTime);
+      g.gain.linearRampToValueAtTime(gain, actx.currentTime + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+      o.connect(g).connect(actx.destination);
+      o.start();
+      o.stop(actx.currentTime + dur + 0.05);
+    }
+
+    function playNoise(dur, gain) {
+      if (muted || !actx) return;
+      const buf = actx.createBuffer(1, actx.sampleRate * dur, actx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const src = actx.createBufferSource();
+      src.buffer = buf;
+      const g = actx.createGain();
+      g.gain.setValueAtTime(gain, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+      src.connect(g).connect(actx.destination);
+      src.start();
+    }
+
+    function playChime() {
+      if (muted || !actx) return;
+      [523, 659, 784].forEach((f, i) => {
+        setTimeout(() => playTone(f, 'sine', 0.3, 0.2), i * 80);
+      });
+    }
+
+    function playCrash() {
+      if (muted || !actx) return;
+      const o = actx.createOscillator();
+      const g = actx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(150, actx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(40, actx.currentTime + 0.4);
+      g.gain.setValueAtTime(0.3, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.5);
+      o.connect(g).connect(actx.destination);
+      o.start();
+      o.stop(actx.currentTime + 0.6);
+      playNoise(0.3, 0.2);
+    }
+
+    function playSquawk() {
+      if (muted || !actx) return;
+      const o = actx.createOscillator();
+      const g = actx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(800, actx.currentTime);
+      o.frequency.linearRampToValueAtTime(1500, actx.currentTime + 0.05);
+      o.frequency.linearRampToValueAtTime(600, actx.currentTime + 0.15);
+      g.gain.setValueAtTime(0.15, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.2);
+      o.connect(g).connect(actx.destination);
+      o.start();
+      o.stop(actx.currentTime + 0.25);
+    }
+
+    function playGunshot() {
+      playNoise(0.15, 0.5);
+      const o = actx.createOscillator();
+      const g = actx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(80, actx.currentTime);
+      g.gain.setValueAtTime(0.4, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.2);
+      o.connect(g).connect(actx.destination);
+      o.start();
+      o.stop(actx.currentTime + 0.25);
+    }
+
+    function playHunterCock() {
+      playNoise(0.05, 0.2);
+      setTimeout(() => playNoise(0.05, 0.2), 80);
+    }
+
+    function startChaseLoop() {
+      if (chaseLoopId) return;
+      const playNote = () => {
+        if (state.phase !== 'RUNNING') {
+          chaseLoopId = null;
+          return;
+        }
+        const speedFactor = Math.min(3, state.multiplier);
+        const baseFreq = 220 + speedFactor * 30;
+        playTone(baseFreq, 'square', 0.08, 0.04);
+        const interval = Math.max(80, 250 - speedFactor * 40);
+        chaseLoopId = setTimeout(playNote, interval);
+      };
+      playNote();
+    }
+
+    function stopChaseLoop() {
+      if (chaseLoopId) clearTimeout(chaseLoopId);
+      chaseLoopId = null;
+    }
+
+    // ---- Random fox/chicken vocalizations ----
+    function playFoxYip() {
+      if (muted || !actx) return;
+      const o = actx.createOscillator();
+      const g = actx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(700, actx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(1400, actx.currentTime + 0.05);
+      o.frequency.exponentialRampToValueAtTime(500, actx.currentTime + 0.12);
+      g.gain.setValueAtTime(0, actx.currentTime);
+      g.gain.linearRampToValueAtTime(0.08, actx.currentTime + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.14);
+      const filt = actx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.value = 1000;
+      filt.Q.value = 4;
+      o.connect(filt).connect(g).connect(actx.destination);
+      o.start();
+      o.stop(actx.currentTime + 0.18);
+    }
+
+    function playChickenCluck() {
+      if (muted || !actx) return;
+      // Two quick clucks
+      for (let i = 0; i < 2; i++) {
+        setTimeout(() => {
+          if (muted || !actx) return;
+          const o = actx.createOscillator();
+          const g = actx.createGain();
+          o.type = 'square';
+          o.frequency.setValueAtTime(380, actx.currentTime);
+          o.frequency.exponentialRampToValueAtTime(220, actx.currentTime + 0.05);
+          g.gain.setValueAtTime(0, actx.currentTime);
+          g.gain.linearRampToValueAtTime(0.07, actx.currentTime + 0.005);
+          g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.06);
+          const filt = actx.createBiquadFilter();
+          filt.type = 'lowpass';
+          filt.frequency.value = 800;
+          o.connect(filt).connect(g).connect(actx.destination);
+          o.start();
+          o.stop(actx.currentTime + 0.08);
+        }, i * 110 + Math.random() * 30);
+      }
+    }
+
+    function playChickenSquawk() {
+      if (muted || !actx) return;
+      // Longer worried bawk
+      const o = actx.createOscillator();
+      const g = actx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(500, actx.currentTime);
+      o.frequency.linearRampToValueAtTime(700, actx.currentTime + 0.1);
+      o.frequency.linearRampToValueAtTime(400, actx.currentTime + 0.25);
+      g.gain.setValueAtTime(0, actx.currentTime);
+      g.gain.linearRampToValueAtTime(0.08, actx.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.3);
+      const filt = actx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.value = 600;
+      filt.Q.value = 3;
+      o.connect(filt).connect(g).connect(actx.destination);
+      o.start();
+      o.stop(actx.currentTime + 0.35);
+    }
+
+    // ---- Background music (looping arcade chiptune) ----
+    const NOTES = {
+      C2: 65.41, D2: 73.42, E2: 82.41, F2: 87.31, G2: 98.00, A2: 110.00, B2: 123.47,
+      C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
+      C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+      C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, B5: 987.77,
+      C6: 1046.50,
+    };
+
+    // 32-step pattern, 8th notes — happy I-V-vi-IV farm tune in C
+    const MELODY = [
+      'C5','-','E5','-','G5','-','E5','-',
+      'D5','-','G5','-','B5','-','G5','-',
+      'A4','-','C5','-','E5','-','G5','-',
+      'F4','-','A4','-','C5','-','A4','-',
+    ];
+    const BASS = [
+      'C3','-','-','-','G3','-','-','-',
+      'G2','-','-','-','D3','-','-','-',
+      'A2','-','-','-','E3','-','-','-',
+      'F2','-','-','-','C3','-','-','-',
+    ];
+    // Drum pattern: 1=kick, 2=snare, 3=hat
+    const DRUMS = [
+      1,3,0,3,2,3,0,3, 1,3,0,3,2,3,0,3,
+      1,3,0,3,2,3,0,3, 1,3,1,3,2,3,3,3,
+    ];
+
+    let musicGain = null;
+    const TEMPO_BPM = 112;
+    const STEP_SEC = 60 / TEMPO_BPM / 2;  // 8th notes
+    const musicState = {
+      active: false,
+      step: 0,
+      nextNoteTime: 0,
+      timerId: null,
+    };
+
+    function ensureMusicGain() {
+      if (musicGain || !actx) return;
+      musicGain = actx.createGain();
+      musicGain.gain.value = muted ? 0 : 0.18;
+      musicGain.connect(actx.destination);
+    }
+
+    function scheduleMelodyNote(time, freq, dur, gain) {
+      const o = actx.createOscillator();
+      const g = actx.createGain();
+      o.type = 'square';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0, time);
+      g.gain.linearRampToValueAtTime(gain, time + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      // Soft lowpass to take the harshness off the square wave
+      const filt = actx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.value = 2400;
+      o.connect(filt).connect(g).connect(musicGain);
+      o.start(time);
+      o.stop(time + dur + 0.05);
+    }
+
+    function scheduleBassNote(time, freq, dur, gain) {
+      const o = actx.createOscillator();
+      const g = actx.createGain();
+      o.type = 'triangle';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0, time);
+      g.gain.linearRampToValueAtTime(gain, time + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      o.connect(g).connect(musicGain);
+      o.start(time);
+      o.stop(time + dur + 0.05);
+    }
+
+    function scheduleDrum(time, kind) {
+      if (kind === 1) {
+        // Kick
+        const o = actx.createOscillator();
+        const g = actx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(140, time);
+        o.frequency.exponentialRampToValueAtTime(45, time + 0.08);
+        g.gain.setValueAtTime(0.4, time);
+        g.gain.exponentialRampToValueAtTime(0.001, time + 0.12);
+        o.connect(g).connect(musicGain);
+        o.start(time);
+        o.stop(time + 0.15);
+      } else if (kind === 2) {
+        // Snare (noise + tone)
+        const buf = actx.createBuffer(1, actx.sampleRate * 0.1, actx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        const src = actx.createBufferSource();
+        src.buffer = buf;
+        const g = actx.createGain();
+        const filt = actx.createBiquadFilter();
+        filt.type = 'highpass';
+        filt.frequency.value = 1200;
+        g.gain.setValueAtTime(0.18, time);
+        g.gain.exponentialRampToValueAtTime(0.001, time + 0.08);
+        src.connect(filt).connect(g).connect(musicGain);
+        src.start(time);
+      } else if (kind === 3) {
+        // Hat (very short noise)
+        const buf = actx.createBuffer(1, actx.sampleRate * 0.04, actx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        const src = actx.createBufferSource();
+        src.buffer = buf;
+        const g = actx.createGain();
+        const filt = actx.createBiquadFilter();
+        filt.type = 'highpass';
+        filt.frequency.value = 5000;
+        g.gain.setValueAtTime(0.06, time);
+        g.gain.exponentialRampToValueAtTime(0.001, time + 0.03);
+        src.connect(filt).connect(g).connect(musicGain);
+        src.start(time);
+      }
+    }
+
+    function startMusic() {
+      if (!actx) return;
+      ensureMusicGain();
+      if (musicState.active) return;
+      musicState.active = true;
+      musicState.step = 0;
+      musicState.nextNoteTime = actx.currentTime + 0.1;
+
+      const scheduler = () => {
+        if (!musicState.active) return;
+        // Schedule notes ~150ms ahead so timing stays tight
+        while (musicState.nextNoteTime < actx.currentTime + 0.15) {
+          const i = musicState.step % MELODY.length;
+          const m = MELODY[i], b = BASS[i], d = DRUMS[i];
+          if (m && m !== '-' && NOTES[m]) {
+            scheduleMelodyNote(musicState.nextNoteTime, NOTES[m], 0.22, 0.06);
+          }
+          if (b && b !== '-' && NOTES[b]) {
+            scheduleBassNote(musicState.nextNoteTime, NOTES[b], 0.45, 0.18);
+          }
+          if (d) scheduleDrum(musicState.nextNoteTime, d);
+          musicState.nextNoteTime += STEP_SEC;
+          musicState.step++;
+        }
+        musicState.timerId = setTimeout(scheduler, 30);
+      };
+      scheduler();
+    }
+
+    function stopMusic() {
+      musicState.active = false;
+      if (musicState.timerId) clearTimeout(musicState.timerId);
+      musicState.timerId = null;
+    }
+
+    function setMusicMuted(m) {
+      if (musicGain) musicGain.gain.value = m ? 0 : 0.18;
+    }
+
+    // ===== STATE =====
+    const state = {
+      phase: 'BETTING',
+      balance: 0,
+      bet: 10,
+      multiplier: 1.0,
+      growthRate: INITIAL_GROWTH,
+      fox: { x: 100, y: GROUND_Y, bobT: 0 },
+      chicken: { x: 500, y: GROUND_Y, bobT: 0, panic: 0 },
+      hunter: { active: false, x: 320, y: 100, aimT: 0, fired: false },
+      escape: { used: 0, max: 0, invuln: 0, fxT: 0 },
+      crash: { foxAt: 0, hunterAt: null },
+      hunterRoll: { willAppear: false, appearAt: 0 },
+      autoCashout: { enabled: false, target: 2.5 },
+      lastFrame: 0,
+      shake: 0,
+    };
+
+    // ===== PERSISTENCE =====
+    function loadBalance() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const v = raw ? parseFloat(raw) : NaN;
+      return isFinite(v) && v >= 0 ? v : BALANCE_START;
+    }
+
+    function saveBalance() {
+      localStorage.setItem(STORAGE_KEY, state.balance.toFixed(2));
+    }
+
+    // ===== RNG =====
+    function crashRoll() {
+      // Three buckets for variety: instabust, early-bust, normal long-tail
+      const r = Math.random();
+      if (r < HOUSE_EDGE_BUST) return 1.00;
+      if (r < HOUSE_EDGE_BUST + EARLY_BUST_PROB) {
+        // Cluster of fast-crash rounds (1.05x to 1.6x) so cashout decisions feel urgent
+        return 1.05 + Math.random() * (EARLY_BUST_MAX - 1.05);
+      }
+      return Math.max(1.01, 0.97 / (1 - Math.random()));
+    }
+
+    function rollEscapes() {
+      const r = Math.random();
+      let acc = 0;
+      for (let i = 0; i < ESCAPE_DIST.length; i++) {
+        acc += ESCAPE_DIST[i];
+        if (r < acc) return i;
+      }
+      return 0;
+    }
+
+    // ===== GAME LOGIC =====
+    function startRound() {
+      const betVal = Math.max(MIN_BET, Math.min(state.balance, Math.floor(parseFloat(elBetInput.value) || MIN_BET)));
+      if (betVal > state.balance || betVal < MIN_BET) {
+        alert('Invalid bet amount');
+        return;
+      }
+
+      ensureAudio();
+      startMusic();
+      state.bet = betVal;
+      state.balance -= betVal;
+      state.noiseTimer = 1.5 + Math.random() * 1.5;
+      saveBalance();
+
+      state.phase = 'RUNNING';
+      state.multiplier = 1.0;
+      state.growthRate = INITIAL_GROWTH;
+      state.escape = { used: 0, max: rollEscapes(), invuln: 0, fxT: 0 };
+      state.crash.foxAt = crashRoll();
+
+      state.hunterRoll.willAppear = Math.random() < HUNTER_APPEAR_PROB;
+      if (state.hunterRoll.willAppear) {
+        state.hunterRoll.appearAt = 1.2 + Math.random() * 3;
+        state.crash.hunterAt = crashRoll();
+      } else {
+        state.crash.hunterAt = null;
+      }
+      state.hunter = { active: false, x: 100 + Math.random() * 440, y: 100, aimT: 0, fired: false };
+      state.shake = 0;
+
+      state.autoCashout.enabled = elAutoToggle.checked;
+      state.autoCashout.target = parseFloat(elAutoTarget.value) || 2.5;
+
+      state.fox.x = 100;
+      state.chicken.x = 500;
+
+      elBetPanel.hidden = true;
+      elCashout.hidden = false;
+      elResult.hidden = true;
+      elBetAmt.textContent = `Bet: $${betVal.toFixed(2)}`;
+
+      startChaseLoop();
+    }
+
+    function cashout() {
+      if (state.phase !== 'RUNNING') return;
+      state.phase = 'CASHED_OUT';
+      const winnings = state.bet * state.multiplier;
+      state.balance += winnings;
+      saveBalance();
+      stopChaseLoop();
+      playChime();
+      showResult(`✓ Cashed out at ${state.multiplier.toFixed(2)}x\nWon: $${winnings.toFixed(2)}`);
+    }
+
+    function crashRound(cause) {
+      state.phase = 'CRASHED';
+      stopChaseLoop();
+      if (cause === 'fox') playCrash();
+      else if (cause === 'hunter') playGunshot();
+      state.shake = 12;
+      const msg = cause === 'fox'
+        ? `✗ Fox caught chicken at ${state.multiplier.toFixed(2)}x\nLost: $${state.bet.toFixed(2)}`
+        : `✗ Hunter shot fox at ${state.multiplier.toFixed(2)}x\nLost: $${state.bet.toFixed(2)}`;
+      showResult(msg);
+    }
+
+    function showResult(text) {
+      elResultText.textContent = text;
+      elResult.hidden = false;
+      elCashout.hidden = true;
+    }
+
+    function backToBetting() {
+      state.phase = 'BETTING';
+      elBetPanel.hidden = false;
+      elResult.hidden = true;
+      elCashout.hidden = true;
+      elBetAmt.textContent = '';
+      state.shake = 0;
+    }
+
+    // ===== UPDATE =====
+    function update(dt) {
+      // Animate idle
+      state.chicken.bobT += dt * 6;
+      state.fox.bobT += dt * 6;
+      if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 30);
+
+      if (state.phase !== 'RUNNING') return;
+
+      // Multiplier
+      state.multiplier += state.growthRate * dt;
+      state.growthRate *= 1 + GROWTH_ACCEL * dt;
+
+      // Chase progress
+      const progress = Math.min(1, state.multiplier / state.crash.foxAt);
+      const eased = progress * progress;
+      const targetGap = (1 - eased) * 380 + 40;
+      state.fox.x = state.chicken.x - targetGap;
+
+      // Chicken zigzag
+      state.chicken.panic = Math.min(1, state.multiplier / 5);
+      const zig = Math.sin(performance.now() * 0.003) * 40 * state.chicken.panic;
+      state.chicken.x = Math.max(100, Math.min(CANVAS_W - 100, 500 + zig));
+
+      // Hunter
+      if (state.hunterRoll.willAppear && !state.hunter.active && state.multiplier >= state.hunterRoll.appearAt) {
+        state.hunter.active = true;
+        playHunterCock();
+      }
+      if (state.hunter.active && !state.hunter.fired) {
+        const remaining = state.crash.hunterAt - state.hunterRoll.appearAt;
+        const since = state.multiplier - state.hunterRoll.appearAt;
+        state.hunter.aimT = Math.min(1, Math.max(0, since / remaining));
+        if (state.multiplier >= state.crash.hunterAt) {
+          state.hunter.fired = true;
+          crashRound('hunter');
+          return;
+        }
+      }
+
+      // Escape / Fox catch
+      if (state.escape.invuln > 0) {
+        state.escape.invuln -= 1;
+      } else if (state.multiplier >= state.crash.foxAt) {
+        if (state.escape.used < state.escape.max) {
+          state.escape.used += 1;
+          state.escape.invuln = INVULN_FRAMES;
+          state.escape.fxT = 1.0;
+          playSquawk();
+          const newCrash = state.multiplier * (1 + Math.random() * 1.5 + 0.3);
+          state.crash.foxAt = Math.max(newCrash, crashRoll() + state.multiplier);
+        } else {
+          crashRound('fox');
+          return;
+        }
+      }
+
+      if (state.escape.fxT > 0) state.escape.fxT = Math.max(0, state.escape.fxT - dt * 2);
+
+      // Random fox/chicken noises during chase
+      state.noiseTimer = (state.noiseTimer || 2) - dt;
+      if (state.noiseTimer <= 0) {
+        const r = Math.random();
+        if (r < 0.45) playFoxYip();
+        else if (r < 0.85) playChickenCluck();
+        else playChickenSquawk();
+        state.noiseTimer = 1.0 + Math.random() * 2.5;
+      }
+
+      // Auto-cashout
+      if (state.autoCashout.enabled && state.multiplier >= state.autoCashout.target) {
+        cashout();
+        return;
+      }
+    }
+
+    // ===== SPRITE DRAWING =====
+    // Both sprites: cy is where feet land (ground line). Body drawn above.
+    // ---------- Scenery ----------
+    function drawSun(t) {
+      const sx = 560, sy = 65;
+      // Glow halo
+      const halo = ctx.createRadialGradient(sx, sy, 20, sx, sy, 70);
+      halo.addColorStop(0, 'rgba(253, 224, 71, 0.5)');
+      halo.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(sx - 80, sy - 80, 160, 160);
+      // Rays
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI / 4) + t * 0.0004;
+        ctx.beginPath();
+        ctx.moveTo(sx + Math.cos(a) * 36, sy + Math.sin(a) * 36);
+        ctx.lineTo(sx + Math.cos(a) * 48, sy + Math.sin(a) * 48);
+        ctx.stroke();
+      }
+      // Body
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 22, 0, Math.PI * 2);
+      ctx.fill();
+      // Smile
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sx, sy + 4, 9, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+      // Eyes
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath();
+      ctx.arc(sx - 8, sy - 4, 2, 0, Math.PI * 2);
+      ctx.arc(sx + 8, sy - 4, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawCloud(x, y, scale) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.beginPath();
+      ctx.arc(x, y, 14 * scale, 0, Math.PI * 2);
+      ctx.arc(x + 14 * scale, y - 5 * scale, 18 * scale, 0, Math.PI * 2);
+      ctx.arc(x + 32 * scale, y - 2 * scale, 16 * scale, 0, Math.PI * 2);
+      ctx.arc(x + 46 * scale, y + 2 * scale, 13 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      // Subtle shading underside
+      ctx.fillStyle = 'rgba(180, 200, 220, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(x + 22 * scale, y + 8 * scale, 28 * scale, 5 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawClouds(t) {
+      const drift = t * 0.008;
+      const positions = [
+        { x: 60, y: 50, s: 1.0, speed: 1.0 },
+        { x: 240, y: 30, s: 0.85, speed: 0.6 },
+        { x: 410, y: 70, s: 1.15, speed: 0.8 },
+        { x: 130, y: 95, s: 0.7, speed: 1.2 },
+      ];
+      for (const c of positions) {
+        const x = ((c.x + drift * c.speed) % (CANVAS_W + 100)) - 50;
+        drawCloud(x, c.y, c.s);
+      }
+    }
+
+    function drawHills() {
+      // Far hills (lighter)
+      ctx.fillStyle = '#9ec79a';
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y);
+      ctx.quadraticCurveTo(120, GROUND_Y - 50, 260, GROUND_Y - 20);
+      ctx.quadraticCurveTo(380, GROUND_Y - 60, 520, GROUND_Y - 25);
+      ctx.quadraticCurveTo(600, GROUND_Y - 40, CANVAS_W, GROUND_Y - 15);
+      ctx.lineTo(CANVAS_W, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+      // Near hills (darker)
+      ctx.fillStyle = '#7fb874';
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y);
+      ctx.quadraticCurveTo(80, GROUND_Y - 30, 180, GROUND_Y - 5);
+      ctx.quadraticCurveTo(320, GROUND_Y - 35, 480, GROUND_Y - 8);
+      ctx.quadraticCurveTo(580, GROUND_Y - 25, CANVAS_W, GROUND_Y - 5);
+      ctx.lineTo(CANVAS_W, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawHouse(x, baseY) {
+      // Wall
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(x, baseY - 44, 64, 44);
+      // Wall outline
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x, baseY - 44, 64, 44);
+      // Roof
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath();
+      ctx.moveTo(x - 6, baseY - 44);
+      ctx.lineTo(x + 32, baseY - 70);
+      ctx.lineTo(x + 70, baseY - 44);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#7f1d1d';
+      ctx.stroke();
+      // Roof tiles (horizontal lines)
+      ctx.strokeStyle = 'rgba(127, 29, 29, 0.5)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(x - 6 + i * 4, baseY - 44 - i * 3);
+        ctx.lineTo(x + 70 - i * 4, baseY - 44 - i * 3);
+        ctx.stroke();
+      }
+      // Chimney
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(x + 48, baseY - 70, 9, 14);
+      ctx.fillStyle = '#7c2d12';
+      ctx.fillRect(x + 47, baseY - 72, 11, 3);
+      // Door
+      ctx.fillStyle = '#7c2d12';
+      ctx.fillRect(x + 25, baseY - 22, 14, 22);
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(x + 36, baseY - 11, 1, 0, Math.PI * 2);
+      ctx.fill();
+      // Windows
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(x + 8, baseY - 36, 11, 11);
+      ctx.fillRect(x + 45, baseY - 36, 11, 11);
+      ctx.strokeStyle = '#7c2d12';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 8, baseY - 36, 11, 11);
+      ctx.strokeRect(x + 45, baseY - 36, 11, 11);
+      ctx.beginPath();
+      ctx.moveTo(x + 13.5, baseY - 36); ctx.lineTo(x + 13.5, baseY - 25);
+      ctx.moveTo(x + 8, baseY - 30.5); ctx.lineTo(x + 19, baseY - 30.5);
+      ctx.moveTo(x + 50.5, baseY - 36); ctx.lineTo(x + 50.5, baseY - 25);
+      ctx.moveTo(x + 45, baseY - 30.5); ctx.lineTo(x + 56, baseY - 30.5);
+      ctx.stroke();
+    }
+
+    function drawTree(x, baseY, scale, t) {
+      const sway = Math.sin(t * 0.001 + x) * 1.5;
+      // Trunk
+      ctx.fillStyle = '#7c4a0a';
+      ctx.fillRect(x - 5 * scale, baseY - 50 * scale, 10 * scale, 50 * scale);
+      ctx.strokeStyle = '#5b2c0c';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x - 5 * scale, baseY - 50 * scale, 10 * scale, 50 * scale);
+      // Canopy (3 overlapping circles for puffy look)
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.arc(x + sway, baseY - 55 * scale, 22 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#16a34a';
+      ctx.beginPath();
+      ctx.arc(x - 12 * scale + sway, baseY - 60 * scale, 16 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x + 13 * scale + sway, baseY - 58 * scale, 17 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath();
+      ctx.arc(x + 4 * scale + sway, baseY - 68 * scale, 12 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      // A couple highlight dots (apples / leaves)
+      ctx.fillStyle = '#84cc16';
+      ctx.beginPath();
+      ctx.arc(x - 6 * scale + sway, baseY - 55 * scale, 2, 0, Math.PI * 2);
+      ctx.arc(x + 8 * scale + sway, baseY - 62 * scale, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Cached ground details (deterministic so they don't jitter every frame)
+    const _grassTufts = [];
+    const _flowers = [];
+    (function seedGroundDetails() {
+      let seed = 12345;
+      const rnd = () => {
+        seed = (seed * 9301 + 49297) % 233280;
+        return seed / 233280;
+      };
+      for (let i = 0; i < 50; i++) {
+        _grassTufts.push({ x: rnd() * CANVAS_W, h: 4 + rnd() * 5, y: GROUND_Y + rnd() * (CANVAS_H - GROUND_Y - 6) });
+      }
+      const colors = ['#ec4899', '#f59e0b', '#a855f7', '#fafafa', '#ef4444'];
+      for (let i = 0; i < 20; i++) {
+        _flowers.push({
+          x: rnd() * CANVAS_W,
+          y: GROUND_Y + 8 + rnd() * (CANVAS_H - GROUND_Y - 14),
+          color: colors[Math.floor(rnd() * colors.length)],
+        });
+      }
+    })();
+
+    function drawGroundDetails() {
+      // Grass tufts
+      ctx.strokeStyle = '#3f6212';
+      ctx.lineWidth = 1.4;
+      ctx.lineCap = 'round';
+      for (const g of _grassTufts) {
+        ctx.beginPath();
+        ctx.moveTo(g.x - 2, g.y);
+        ctx.lineTo(g.x - 1, g.y - g.h);
+        ctx.moveTo(g.x, g.y);
+        ctx.lineTo(g.x, g.y - g.h - 1);
+        ctx.moveTo(g.x + 2, g.y);
+        ctx.lineTo(g.x + 1, g.y - g.h);
+        ctx.stroke();
+      }
+      // Flowers
+      for (const f of _flowers) {
+        // Stem
+        ctx.strokeStyle = '#16a34a';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.lineTo(f.x, f.y - 7);
+        ctx.stroke();
+        // Petals (4-petal flower)
+        ctx.fillStyle = f.color;
+        ctx.beginPath();
+        ctx.arc(f.x - 2, f.y - 8, 2, 0, Math.PI * 2);
+        ctx.arc(f.x + 2, f.y - 8, 2, 0, Math.PI * 2);
+        ctx.arc(f.x, f.y - 10, 2, 0, Math.PI * 2);
+        ctx.arc(f.x, f.y - 6, 2, 0, Math.PI * 2);
+        ctx.fill();
+        // Center
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(f.x, f.y - 8, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // ---------- Fox & Chicken (full bodies, animated running) ----------
+    function drawFox(cx, cy, t, isRunning) {
+      ctx.save();
+      const bob = isRunning ? Math.sin(t * 2) * 2 : Math.sin(t * 0.4) * 0.8;
+      const lean = isRunning ? 0.08 : 0;  // slight forward lean when running
+      ctx.translate(cx, cy - 28 + bob);
+      ctx.rotate(lean);
+
+      // ---- Tail (behind body) ----
+      const tailWag = isRunning ? Math.sin(t * 1.4) * 6 : Math.sin(t * 0.3) * 1.5;
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.moveTo(-26, -2);
+      ctx.quadraticCurveTo(-46, -16 + tailWag, -42, -28 + tailWag);
+      ctx.quadraticCurveTo(-30, -22 + tailWag * 0.5, -22, -8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // White tail tip
+      ctx.fillStyle = '#fff5e6';
+      ctx.beginPath();
+      ctx.arc(-42, -28 + tailWag, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // ---- Hind legs (behind body) ----
+      ctx.strokeStyle = '#7c2d12';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      const hindLegs = [
+        { x: -16, phase: 0 },
+        { x: -8,  phase: Math.PI },
+      ];
+      for (const leg of hindLegs) {
+        let swing = 0, lift = 0;
+        if (isRunning) {
+          const p = t * 1.6 + leg.phase;
+          swing = Math.sin(p) * 7;
+          lift = Math.max(0, Math.sin(p)) * 5;
+        }
+        ctx.beginPath();
+        ctx.moveTo(leg.x, 10);
+        ctx.lineTo(leg.x + swing, 26 - lift);
+        ctx.stroke();
+        // Paw
+        ctx.fillStyle = '#1a1a1a';
+        ctx.beginPath();
+        ctx.arc(leg.x + swing, 26 - lift, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // ---- Body ----
+      const bodyGrad = ctx.createLinearGradient(0, -14, 0, 14);
+      bodyGrad.addColorStop(0, '#f97316');
+      bodyGrad.addColorStop(0.6, '#ea580c');
+      bodyGrad.addColorStop(1, '#c2410c');
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 28, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#9a3412';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // White belly
+      ctx.fillStyle = '#fff5e6';
+      ctx.beginPath();
+      ctx.ellipse(2, 6, 18, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // ---- Front legs ----
+      const frontLegs = [
+        { x: 12, phase: Math.PI },
+        { x: 20, phase: 0 },
+      ];
+      ctx.strokeStyle = '#7c2d12';
+      ctx.lineWidth = 4;
+      for (const leg of frontLegs) {
+        let swing = 0, lift = 0;
+        if (isRunning) {
+          const p = t * 1.6 + leg.phase;
+          swing = Math.sin(p) * 7;
+          lift = Math.max(0, Math.sin(p)) * 5;
+        }
+        ctx.beginPath();
+        ctx.moveTo(leg.x, 8);
+        ctx.lineTo(leg.x + swing, 26 - lift);
+        ctx.stroke();
+        ctx.fillStyle = '#1a1a1a';
+        ctx.beginPath();
+        ctx.arc(leg.x + swing, 26 - lift, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // ---- Head ----
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath();
+      ctx.ellipse(28, -10, 16, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#9a3412';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // White cheek/chin
+      ctx.fillStyle = '#fff5e6';
+      ctx.beginPath();
+      ctx.ellipse(32, -4, 11, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Snout
+      ctx.fillStyle = '#fff5e6';
+      ctx.beginPath();
+      ctx.ellipse(42, -6, 8, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#9a3412';
+      ctx.stroke();
+
+      // Ears
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath();
+      ctx.moveTo(18, -18);
+      ctx.lineTo(20, -32);
+      ctx.lineTo(28, -20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(30, -20);
+      ctx.lineTo(36, -32);
+      ctx.lineTo(40, -18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Inner ears (pink)
+      ctx.fillStyle = '#fda4af';
+      ctx.beginPath();
+      ctx.moveTo(21, -20);
+      ctx.lineTo(22, -28);
+      ctx.lineTo(25, -20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(33, -20);
+      ctx.lineTo(35, -28);
+      ctx.lineTo(37, -19);
+      ctx.closePath();
+      ctx.fill();
+
+      // Eye
+      ctx.fillStyle = '#1a1a1a';
+      ctx.beginPath();
+      ctx.arc(33, -12, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(33.7, -12.7, 0.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Nose
+      ctx.fillStyle = '#1a1a1a';
+      ctx.beginPath();
+      ctx.arc(48, -6, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tongue (when running fast)
+      if (isRunning && Math.sin(t * 2) > 0.3) {
+        ctx.fillStyle = '#ec4899';
+        ctx.beginPath();
+        ctx.ellipse(46, -2, 3, 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function drawChicken(cx, cy, t, isRunning) {
+      ctx.save();
+      const bob = isRunning ? Math.sin(t * 2.4) * 2.5 : Math.sin(t * 0.5) * 1;
+      const lean = isRunning ? 0.05 : 0;
+      ctx.translate(cx, cy - 26 + bob);
+      ctx.rotate(lean);
+
+      // ---- Tail feathers (behind) ----
+      ctx.fillStyle = '#fafaf9';
+      ctx.beginPath();
+      ctx.moveTo(-18, -4);
+      ctx.lineTo(-30, -16);
+      ctx.lineTo(-26, -10);
+      ctx.lineTo(-32, -2);
+      ctx.lineTo(-26, 0);
+      ctx.lineTo(-30, 8);
+      ctx.lineTo(-16, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#a8a29e';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // ---- Body ----
+      const bodyGrad = ctx.createRadialGradient(0, -4, 4, 0, 4, 24);
+      bodyGrad.addColorStop(0, '#ffffff');
+      bodyGrad.addColorStop(1, '#f5f5f4');
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 22, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#a8a29e';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // ---- Wing (flaps) ----
+      const wingFlap = isRunning ? Math.sin(t * 3.2) * 4 : Math.sin(t * 0.4) * 0.5;
+      ctx.fillStyle = '#e7e5e4';
+      ctx.beginPath();
+      ctx.ellipse(-3, -2 + wingFlap, 12, 8, -0.15 + wingFlap * 0.02, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#a8a29e';
+      ctx.stroke();
+      // Wing detail lines
+      ctx.beginPath();
+      ctx.moveTo(-12, -1 + wingFlap);
+      ctx.lineTo(2, 4 + wingFlap);
+      ctx.moveTo(-10, -4 + wingFlap);
+      ctx.lineTo(4, 0 + wingFlap);
+      ctx.stroke();
+
+      // ---- Legs ----
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      const legs = [
+        { x: -3, phase: 0 },
+        { x: 7,  phase: Math.PI },
+      ];
+      for (const leg of legs) {
+        let swing = 0, lift = 0;
+        if (isRunning) {
+          const p = t * 2 + leg.phase;
+          swing = Math.sin(p) * 7;
+          lift = Math.max(0, Math.sin(p)) * 5;
+        }
+        // Upper leg
+        ctx.beginPath();
+        ctx.moveTo(leg.x, 12);
+        ctx.lineTo(leg.x + swing * 0.5, 20 - lift * 0.5);
+        ctx.stroke();
+        // Lower leg
+        ctx.beginPath();
+        ctx.moveTo(leg.x + swing * 0.5, 20 - lift * 0.5);
+        ctx.lineTo(leg.x + swing, 26 - lift);
+        ctx.stroke();
+        // Foot (3 toes)
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(leg.x + swing, 26 - lift);
+        ctx.lineTo(leg.x + swing - 4, 27 - lift);
+        ctx.moveTo(leg.x + swing, 26 - lift);
+        ctx.lineTo(leg.x + swing, 28 - lift);
+        ctx.moveTo(leg.x + swing, 26 - lift);
+        ctx.lineTo(leg.x + swing + 4, 27 - lift);
+        ctx.stroke();
+        ctx.lineWidth = 3;
+      }
+
+      // ---- Head ----
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(18, -16, 12, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#a8a29e';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // ---- Comb (red zig-zag crest) ----
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.moveTo(11, -24);
+      ctx.quadraticCurveTo(13, -32, 16, -25);
+      ctx.quadraticCurveTo(19, -33, 22, -25);
+      ctx.quadraticCurveTo(25, -32, 26, -22);
+      ctx.lineTo(11, -22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#991b1b';
+      ctx.stroke();
+
+      // ---- Beak ----
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.moveTo(28, -16);
+      ctx.lineTo(38, -14);
+      ctx.lineTo(28, -12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#b45309';
+      ctx.stroke();
+      // Beak split
+      ctx.beginPath();
+      ctx.moveTo(28, -14);
+      ctx.lineTo(37, -14);
+      ctx.stroke();
+
+      // ---- Wattle (red dangling chin) ----
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.ellipse(26, -8, 3, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#991b1b';
+      ctx.stroke();
+
+      // ---- Eye ----
+      ctx.fillStyle = '#1a1a1a';
+      ctx.beginPath();
+      ctx.arc(22, -18, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(22.6, -18.6, 0.7, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // ===== RENDER =====
+    function render() {
+      ctx.save();
+
+      // Shake
+      if (state.shake > 0) {
+        ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+      }
+
+      // Sky gradient (sky only — ground gets its own fill below)
+      const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      sky.addColorStop(0, '#7cc5ed');
+      sky.addColorStop(0.6, '#bee5f5');
+      sky.addColorStop(1, '#e6f4f8');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, CANVAS_W, GROUND_Y);
+
+      // Sun + clouds
+      const tNow = performance.now();
+      drawSun(tNow);
+      drawClouds(tNow);
+
+      // Rolling hills
+      drawHills();
+
+      // Village house (mid-back, sits on ground)
+      drawHouse(190, GROUND_Y);
+
+      // Trees behind the action
+      drawTree(80, GROUND_Y, 1.0, tNow);
+      drawTree(420, GROUND_Y, 0.85, tNow);
+      drawTree(580, GROUND_Y, 1.1, tNow);
+
+      // Distant fence (parallax)
+      ctx.fillStyle = '#8b6f47';
+      const fenceOffset = state.phase === 'RUNNING' ? (performance.now() * 0.02) % 40 : 0;
+      for (let x = -fenceOffset; x < CANVAS_W; x += 40) {
+        ctx.fillRect(x, GROUND_Y - 22, 3, 22);
+      }
+      ctx.fillRect(0, GROUND_Y - 8, CANVAS_W, 2);
+
+      // Ground
+      const groundGrad = ctx.createLinearGradient(0, GROUND_Y, 0, CANVAS_H);
+      groundGrad.addColorStop(0, '#7cb342');
+      groundGrad.addColorStop(1, '#4a7c2a');
+      ctx.fillStyle = groundGrad;
+      ctx.fillRect(0, GROUND_Y, CANVAS_W, CANVAS_H - GROUND_Y);
+
+      // Grass tufts and flowers on the ground
+      drawGroundDetails();
+
+      // Hunter (behind)
+      if (state.hunter.active) {
+        const hx = state.hunter.x, hy = 120;
+        ctx.font = '48px "Segoe UI Emoji", "Apple Color Emoji", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🧑‍🌾', hx, hy);
+
+        // Aim line
+        const aim = state.hunter.aimT;
+        ctx.strokeStyle = `rgba(255, 0, 0, ${0.2 + aim * 0.8})`;
+        ctx.lineWidth = 1 + aim * 2;
+        ctx.beginPath();
+        ctx.moveTo(hx + 15, hy);
+        ctx.lineTo(state.fox.x, state.fox.y - 10);
+        ctx.stroke();
+
+        // Muzzle flash on fire
+        if (state.hunter.fired) {
+          ctx.fillStyle = 'rgba(255, 200, 0, 0.8)';
+          ctx.beginPath();
+          ctx.arc(hx + 20, hy - 5, 16, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Fox
+      const isRunning = state.phase === 'RUNNING';
+      drawFox(state.fox.x, state.fox.y, state.fox.bobT, isRunning);
+
+      // Speed lines behind fox when running fast
+      if (isRunning && state.multiplier > 1.5) {
+        ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.5, (state.multiplier - 1.5) * 0.15)})`;
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+          const yOff = (i - 1) * 6;
+          const xStart = state.fox.x - 30 - (state.fox.bobT * 30 % 20);
+          ctx.beginPath();
+          ctx.moveTo(xStart, state.fox.y - 14 + yOff);
+          ctx.lineTo(xStart - 12, state.fox.y - 14 + yOff);
+          ctx.stroke();
+        }
+      }
+
+      // Chicken (flicker if invuln)
+      if (state.escape.invuln === 0 || Math.floor(state.escape.invuln / 4) % 2 === 0) {
+        drawChicken(state.chicken.x, state.chicken.y, state.chicken.bobT, isRunning);
+      }
+
+      // Escape feathers
+      if (state.escape.fxT > 0) {
+        const a = state.escape.fxT;
+        ctx.font = `${28 + (1 - a) * 12}px "Segoe UI Emoji", "Apple Color Emoji", serif`;
+        for (let i = 0; i < 5; i++) {
+          const ang = (i / 5) * Math.PI * 2;
+          const r = (1 - a) * 40;
+          ctx.globalAlpha = a;
+          ctx.fillText('🪶', state.chicken.x + Math.cos(ang) * r, state.chicken.y - 20 + Math.sin(ang) * r);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.restore();
+    }
+
+    // ===== RAF LOOP =====
+    function tick(now) {
+      if (!state.lastFrame) state.lastFrame = now;
+      const dt = Math.min(0.05, (now - state.lastFrame) / 1000);
+      state.lastFrame = now;
+
+      update(dt);
+      render();
+
+      // HUD updates
+      const displayMult = state.multiplier.toFixed(2) + 'x';
+      elMult.textContent = displayMult;
+      if (state.phase === 'CRASHED') {
+        elMult.style.color = '#ff5555';
+      } else if (state.phase === 'CASHED_OUT') {
+        elMult.style.color = '#55ff55';
+      } else {
+        const warmth = Math.min(1, state.multiplier / 10);
+        elMult.style.color = `hsl(${60 - warmth * 60}, 100%, ${50 + warmth * 10}%)`;
+      }
+
+      elBal.textContent = `$${state.balance.toFixed(2)}`;
+      if (state.phase === 'RUNNING') {
+        elBalInfo.textContent = `Profit: $${(state.balance - (state.balance - state.bet + state.bet * state.multiplier)).toFixed(2)}`;
+      } else {
+        elBalInfo.textContent = '';
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    // ===== EVENTS =====
+    elStart.addEventListener('click', startRound);
+    elCashout.addEventListener('click', cashout);
+    elPlayAgain.addEventListener('click', backToBetting);
+
+    // Auto-cashout toggle visual state
+    const elAutoRow = $('auto-row');
+    function syncAutoRow() {
+      elAutoRow.classList.toggle('active', elAutoToggle.checked);
+    }
+    elAutoToggle.addEventListener('change', syncAutoRow);
+    elAutoRow.addEventListener('click', e => {
+      // Allow clicking the target wrapper to enable auto-cashout
+      if (e.target.closest('.auto-target-wrap') && !elAutoToggle.checked) {
+        elAutoToggle.checked = true;
+        syncAutoRow();
+      }
+    });
+    elMuteBtn.addEventListener('click', () => {
+      muted = !muted;
+      setMusicMuted(muted);
+      elMuteBtn.textContent = muted ? '🔇 Unmute' : '🔊 Mute';
+    });
+    elResetBtn.addEventListener('click', () => {
+      if (confirm('Reset balance to $100?')) {
+        state.balance = BALANCE_START;
+        saveBalance();
+        elBal.textContent = `$${state.balance.toFixed(2)}`;
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (state.phase === 'RUNNING') cashout();
+        else if (state.phase === 'BETTING') startRound();
+        else if (state.phase === 'CRASHED' || state.phase === 'CASHED_OUT') backToBetting();
+      } else if (e.key === 'm' || e.key === 'M') {
+        muted = !muted;
+        setMusicMuted(muted);
+        elMuteBtn.textContent = muted ? '🔇 Unmute' : '🔊 Mute';
+      }
+    });
+
+    document.querySelectorAll('.chips button').forEach(b => {
+      b.addEventListener('click', () => {
+        const current = parseFloat(elBetInput.value) || 0;
+        if (b.dataset.bet === 'max') {
+          elBetInput.value = Math.floor(state.balance);
+        } else {
+          elBetInput.value = Math.floor(current + parseFloat(b.dataset.bet));
+        }
+      });
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) state.lastFrame = 0;
+    });
+
+    // ===== INIT =====
+    state.balance = loadBalance();
+    backToBetting();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
